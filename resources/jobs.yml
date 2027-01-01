@@ -1,0 +1,290 @@
+# Serverless jobs. Run `rebuild` once first: the other two need its tables and model.
+resources:
+  jobs:
+    ingest:
+      name: news-intel ingest (every 6 hours)
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 0 0/6 * * ?"
+        timezone_id: UTC
+        pause_status: PAUSED
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl
+      tasks:
+        - task_key: fetch_rss
+          environment_key: default
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - fetch-rss
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: bronze
+          environment_key: default
+          depends_on:
+            - task_key: fetch_rss
+          run_if: ALL_DONE
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - bronze
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: silver
+          environment_key: default
+          depends_on:
+            - task_key: bronze
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - silver
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: score
+          environment_key: default
+          depends_on:
+            - task_key: silver
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - score
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: gold
+          environment_key: default
+          depends_on:
+            - task_key: score
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - gold
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+    retrain:
+      name: news-intel weekly retrain
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 0 3 ? * SUN"
+        timezone_id: UTC
+        pause_status: PAUSED
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl
+      tasks:
+        - task_key: train
+          environment_key: default
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - train
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: score
+          environment_key: default
+          depends_on:
+            - task_key: train
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - score
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: gold
+          environment_key: default
+          depends_on:
+            - task_key: score
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - gold
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: llm_label
+          environment_key: default
+          depends_on:
+            - task_key: gold
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - llm-label
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: evaluate
+          environment_key: default
+          depends_on:
+            - task_key: llm_label
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - evaluate
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: brief
+          environment_key: default
+          depends_on:
+            - task_key: evaluate
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - brief
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+    rebuild:
+      name: news-intel full rebuild
+      max_concurrent_runs: 1
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl
+      tasks:
+        - task_key: fetch_rss
+          environment_key: default
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - fetch-rss
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: fetch_history
+          environment_key: default
+          depends_on:
+            - task_key: fetch_rss
+          run_if: ALL_DONE
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - fetch-history
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: bronze
+          environment_key: default
+          depends_on:
+            - task_key: fetch_history
+          run_if: ALL_DONE
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - bronze
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: silver
+          environment_key: default
+          depends_on:
+            - task_key: bronze
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - silver
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: train
+          environment_key: default
+          depends_on:
+            - task_key: silver
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - train
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: score
+          environment_key: default
+          depends_on:
+            - task_key: train
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - score
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: gold
+          environment_key: default
+          depends_on:
+            - task_key: score
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - gold
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: llm_label
+          environment_key: default
+          depends_on:
+            - task_key: gold
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - llm-label
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: evaluate
+          environment_key: default
+          depends_on:
+            - task_key: llm_label
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - evaluate
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
+        - task_key: brief
+          environment_key: default
+          depends_on:
+            - task_key: evaluate
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - brief
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}

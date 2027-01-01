@@ -1,0 +1,977 @@
+{
+  "datasets": [
+    {
+      "name": "totals",
+      "displayName": "totals",
+      "queryLines": [
+        "SELECT count(*) AS articles, count(DISTINCT published_date) AS days,\n               max(published_at) AS latest_published\n        FROM silver_articles"
+      ]
+    },
+    {
+      "name": "volume",
+      "displayName": "volume",
+      "queryLines": [
+        "SELECT day, section, articles FROM gold_daily_volume"
+      ]
+    },
+    {
+      "name": "briefs",
+      "displayName": "briefs",
+      "queryLines": [
+        "SELECT week_start, summary, themes FROM weekly_briefs\n        ORDER BY week_start DESC LIMIT 4"
+      ]
+    },
+    {
+      "name": "topics",
+      "displayName": "topics",
+      "queryLines": [
+        "SELECT day, topic, articles FROM gold_daily_topics"
+      ]
+    },
+    {
+      "name": "sentiment",
+      "displayName": "sentiment",
+      "queryLines": [
+        "SELECT day, topic,\n               stack(3, 'positive', positive, 'neutral', neutral, 'negative', negative)\n                 AS (sentiment, articles)\n        FROM gold_daily_sentiment"
+      ]
+    },
+    {
+      "name": "spikes",
+      "displayName": "spikes",
+      "queryLines": [
+        "SELECT day, section, articles, round(baseline_mean, 1) AS baseline_mean,\n               round(score, 2) AS score\n        FROM gold_spikes WHERE is_spike ORDER BY day DESC"
+      ]
+    },
+    {
+      "name": "scores",
+      "displayName": "scores",
+      "queryLines": [
+        "SELECT day, section, score FROM gold_spikes WHERE score IS NOT NULL"
+      ]
+    },
+    {
+      "name": "freshness",
+      "displayName": "freshness",
+      "queryLines": [
+        "SELECT source, raw_rows, articles, latest_published, latest_fetched,\n               round((unix_timestamp() - unix_timestamp(latest_fetched)) / 3600, 1)\n                 AS hours_since_fetch\n        FROM gold_source_freshness"
+      ]
+    },
+    {
+      "name": "quarantine",
+      "displayName": "quarantine",
+      "queryLines": [
+        "SELECT source, reason, rows FROM gold_quarantine ORDER BY rows DESC"
+      ]
+    },
+    {
+      "name": "checks",
+      "displayName": "checks",
+      "queryLines": [
+        "SELECT check_name, passed, detail FROM dq_results"
+      ]
+    },
+    {
+      "name": "models",
+      "displayName": "models",
+      "queryLines": [
+        "SELECT version, promoted, round(accuracy, 4) AS accuracy,\n               round(macro_f1, 4) AS macro_f1, round(majority_accuracy, 4) AS majority_accuracy,\n               holdout_rows\n        FROM model_metrics ORDER BY cast(version AS INT) DESC"
+      ]
+    },
+    {
+      "name": "agreement",
+      "displayName": "agreement",
+      "queryLines": [
+        "SELECT metric, round(value, 4) AS value, n FROM eval_results"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "overview_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Dawn headlines"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "total",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "articles",
+                      "expression": "`articles`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "articles",
+                  "displayName": "Articles"
+                }
+              },
+              "frame": {
+                "title": "Articles",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "days",
+                      "expression": "`days`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "days",
+                  "displayName": "Days with data"
+                }
+              },
+              "frame": {
+                "title": "Days with data",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "latest",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "latest_published",
+                      "expression": "`latest_published`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "latest_published",
+                  "displayName": "Latest article"
+                }
+              },
+              "frame": {
+                "title": "Latest article",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "daily",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "volume",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "section",
+                      "expression": "`section`"
+                    },
+                    {
+                      "name": "sum(articles)",
+                      "expression": "SUM(`articles`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "day"
+                },
+                "y": {
+                  "fieldName": "sum(articles)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "articles"
+                },
+                "color": {
+                  "fieldName": "section",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "section"
+                }
+              },
+              "frame": {
+                "title": "Articles per day (UTC)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "brief",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "briefs",
+                  "fields": [
+                    {
+                      "name": "week_start",
+                      "expression": "`week_start`"
+                    },
+                    {
+                      "name": "summary",
+                      "expression": "`summary`"
+                    },
+                    {
+                      "name": "themes",
+                      "expression": "`themes`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "week_start",
+                    "displayName": "week_start"
+                  },
+                  {
+                    "fieldName": "summary",
+                    "displayName": "summary"
+                  },
+                  {
+                    "fieldName": "themes",
+                    "displayName": "themes"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Weekly brief (written by an LLM)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "topics",
+      "displayName": "Topics and spikes",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "topic_days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "topics",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "topic",
+                      "expression": "`topic`"
+                    },
+                    {
+                      "name": "sum(articles)",
+                      "expression": "SUM(`articles`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "day"
+                },
+                "y": {
+                  "fieldName": "sum(articles)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "articles"
+                },
+                "color": {
+                  "fieldName": "topic",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "topic"
+                }
+              },
+              "frame": {
+                "title": "Predicted topic per day",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tone",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "sentiment",
+                  "fields": [
+                    {
+                      "name": "topic",
+                      "expression": "`topic`"
+                    },
+                    {
+                      "name": "sentiment",
+                      "expression": "`sentiment`"
+                    },
+                    {
+                      "name": "sum(articles)",
+                      "expression": "SUM(`articles`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "topic",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "topic"
+                },
+                "y": {
+                  "fieldName": "sum(articles)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "articles"
+                },
+                "color": {
+                  "fieldName": "sentiment",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "sentiment"
+                }
+              },
+              "frame": {
+                "title": "Headline tone by topic (VADER lexicon)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "spike_scores",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "scores",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "section",
+                      "expression": "`section`"
+                    },
+                    {
+                      "name": "sum(score)",
+                      "expression": "SUM(`score`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "day"
+                },
+                "y": {
+                  "fieldName": "sum(score)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "score"
+                },
+                "color": {
+                  "fieldName": "section",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "section"
+                }
+              },
+              "frame": {
+                "title": "Spike score (3 or more is a spike)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "spike_days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "spikes",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "section",
+                      "expression": "`section`"
+                    },
+                    {
+                      "name": "articles",
+                      "expression": "`articles`"
+                    },
+                    {
+                      "name": "baseline_mean",
+                      "expression": "`baseline_mean`"
+                    },
+                    {
+                      "name": "score",
+                      "expression": "`score`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "day",
+                    "displayName": "day"
+                  },
+                  {
+                    "fieldName": "section",
+                    "displayName": "section"
+                  },
+                  {
+                    "fieldName": "articles",
+                    "displayName": "articles"
+                  },
+                  {
+                    "fieldName": "baseline_mean",
+                    "displayName": "baseline_mean"
+                  },
+                  {
+                    "fieldName": "score",
+                    "displayName": "score"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Spike days",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "health",
+      "displayName": "Data health",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "fresh",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "freshness",
+                  "fields": [
+                    {
+                      "name": "source",
+                      "expression": "`source`"
+                    },
+                    {
+                      "name": "raw_rows",
+                      "expression": "`raw_rows`"
+                    },
+                    {
+                      "name": "articles",
+                      "expression": "`articles`"
+                    },
+                    {
+                      "name": "latest_published",
+                      "expression": "`latest_published`"
+                    },
+                    {
+                      "name": "latest_fetched",
+                      "expression": "`latest_fetched`"
+                    },
+                    {
+                      "name": "hours_since_fetch",
+                      "expression": "`hours_since_fetch`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "source",
+                    "displayName": "source"
+                  },
+                  {
+                    "fieldName": "raw_rows",
+                    "displayName": "raw_rows"
+                  },
+                  {
+                    "fieldName": "articles",
+                    "displayName": "articles"
+                  },
+                  {
+                    "fieldName": "latest_published",
+                    "displayName": "latest_published"
+                  },
+                  {
+                    "fieldName": "latest_fetched",
+                    "displayName": "latest_fetched"
+                  },
+                  {
+                    "fieldName": "hours_since_fetch",
+                    "displayName": "hours_since_fetch"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Source freshness",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "dq",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "checks",
+                  "fields": [
+                    {
+                      "name": "check_name",
+                      "expression": "`check_name`"
+                    },
+                    {
+                      "name": "passed",
+                      "expression": "`passed`"
+                    },
+                    {
+                      "name": "detail",
+                      "expression": "`detail`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "check_name",
+                    "displayName": "check_name"
+                  },
+                  {
+                    "fieldName": "passed",
+                    "displayName": "passed"
+                  },
+                  {
+                    "fieldName": "detail",
+                    "displayName": "detail"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Quality checks (last silver run)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "rejected",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quarantine",
+                  "fields": [
+                    {
+                      "name": "source",
+                      "expression": "`source`"
+                    },
+                    {
+                      "name": "reason",
+                      "expression": "`reason`"
+                    },
+                    {
+                      "name": "rows",
+                      "expression": "`rows`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "source",
+                    "displayName": "source"
+                  },
+                  {
+                    "fieldName": "reason",
+                    "displayName": "reason"
+                  },
+                  {
+                    "fieldName": "rows",
+                    "displayName": "rows"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Quarantined rows",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 4,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "model",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "models",
+                  "fields": [
+                    {
+                      "name": "version",
+                      "expression": "`version`"
+                    },
+                    {
+                      "name": "promoted",
+                      "expression": "`promoted`"
+                    },
+                    {
+                      "name": "accuracy",
+                      "expression": "`accuracy`"
+                    },
+                    {
+                      "name": "macro_f1",
+                      "expression": "`macro_f1`"
+                    },
+                    {
+                      "name": "majority_accuracy",
+                      "expression": "`majority_accuracy`"
+                    },
+                    {
+                      "name": "holdout_rows",
+                      "expression": "`holdout_rows`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "version",
+                    "displayName": "version"
+                  },
+                  {
+                    "fieldName": "promoted",
+                    "displayName": "promoted"
+                  },
+                  {
+                    "fieldName": "accuracy",
+                    "displayName": "accuracy"
+                  },
+                  {
+                    "fieldName": "macro_f1",
+                    "displayName": "macro_f1"
+                  },
+                  {
+                    "fieldName": "majority_accuracy",
+                    "displayName": "majority_accuracy"
+                  },
+                  {
+                    "fieldName": "holdout_rows",
+                    "displayName": "holdout_rows"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Model on the open holdout",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "agree",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "agreement",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "`value`"
+                    },
+                    {
+                      "name": "n",
+                      "expression": "`n`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "metric",
+                    "displayName": "metric"
+                  },
+                  {
+                    "fieldName": "value",
+                    "displayName": "value"
+                  },
+                  {
+                    "fieldName": "n",
+                    "displayName": "n"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Agreement on Dawn headlines (not accuracy)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 6,
+            "height": 4
+          }
+        }
+      ]
+    }
+  ]
+}

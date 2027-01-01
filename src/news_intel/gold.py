@@ -5,6 +5,7 @@ from pyspark.sql import functions as F
 
 from news_intel import spikes
 from news_intel.lake import Lake
+from news_intel.llm import BRIEFS_SCHEMA
 
 SPIKES_SCHEMA = (
     "day date, section string, articles long, baseline_mean double, "
@@ -71,6 +72,9 @@ def build(lake: Lake) -> None:
     )
     lake.overwrite("gold_spikes", lake.spark.createDataFrame(spike_rows(volume), SPIKES_SCHEMA))
     lake.overwrite("gold_weekly_inputs", weekly_inputs(scored))
+    # The dashboard reads this table even before the first brief exists.
+    if not lake.exists("weekly_briefs"):
+        lake.overwrite("weekly_briefs", lake.spark.createDataFrame([], BRIEFS_SCHEMA))
 
     bronze = (
         lake.read("bronze_articles")

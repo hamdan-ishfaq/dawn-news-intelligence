@@ -15,6 +15,7 @@ from news_intel.lake import Lake
 from news_intel.topics import LABELS, SECTION_TOPICS
 
 SENTIMENTS = ("positive", "neutral", "negative")
+BRIEFS_SCHEMA = "week_start date, summary string, themes string"
 MAX_THEMES = 5
 
 LABEL_SCHEMA: dict[str, Any] = {
@@ -206,9 +207,7 @@ def brief(lake: Lake) -> None:
     if value is None:
         raise RuntimeError("brief: the model reply failed validation; nothing was written")
     themes = "\n".join(f"{t['title']}: {t['detail']}" for t in value["themes"])
-    written = lake.spark.createDataFrame(
-        [(week, value["summary"], themes)], "week_start date, summary string, themes string"
-    )
+    written = lake.spark.createDataFrame([(week, value["summary"], themes)], BRIEFS_SCHEMA)
     lake.merge_insert("weekly_briefs", written, "week_start")
 
 

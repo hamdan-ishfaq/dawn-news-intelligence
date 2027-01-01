@@ -1,0 +1,9 @@
+resources:
+  dashboards:
+    news_intelligence:
+      display_name: Dawn News Intelligence
+      file_path: ../dashboards/news_intelligence.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      # Lets the queries name tables without a catalog or schema.
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.schema}

@@ -1,0 +1,29 @@
+# Databricks Asset Bundle (now also called Declarative Automation Bundles).
+# The workspace host is not written here: set DATABRICKS_HOST, or pass --profile.
+bundle:
+  name: dawn-news-intelligence
+
+include:
+  - resources/*.yml
+
+artifacts:
+  news_intel:
+    type: whl
+    build: uv build --wheel
+    path: .
+
+variables:
+  catalog:
+    default: workspace
+  schema:
+    default: news_intel
+  llm_endpoint:
+    # Check that the endpoint still exists in your region before deploying.
+    default: databricks-meta-llama-3-3-70b-instruct
+  warehouse_id:
+    description: SQL warehouse that runs the dashboard queries
+
+targets:
+  dev:
+    default: true
+    mode: development
