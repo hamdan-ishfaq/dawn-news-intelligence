@@ -3,13 +3,13 @@
 import argparse
 from pathlib import Path
 
-from news_intel import bronze, gdelt, rss
+from news_intel import bronze, gdelt, rss, silver
 from news_intel.config import Settings, on_databricks
 from news_intel.lake import Lake
 from news_intel.spark import start
 
 FETCH_STEPS = ("fetch-rss", "fetch-history")
-STEPS = (*FETCH_STEPS, "bronze")
+STEPS = (*FETCH_STEPS, "bronze", "silver")
 
 
 def parse_args(argv: list[str] | None = None) -> tuple[list[str], Settings, int]:
@@ -44,6 +44,8 @@ def run(step: str, lake: Lake, history_days: int) -> None:
         gdelt.fetch(settings.raw_dir, history_days)
     elif step == "bronze":
         print(f"bronze new rows: {bronze.load(lake)}")
+    elif step == "silver":
+        print(silver.build(lake))
 
 
 def main(argv: list[str] | None = None) -> None:
