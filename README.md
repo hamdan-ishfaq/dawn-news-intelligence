@@ -31,16 +31,31 @@ GDELT ─────┘   (volume)    (MERGE)    silver_quarantine       @champ
 | Topic model agrees with the LLM's topic (120 headlines) | 0.342 |
 | Word-list sentiment agrees with the LLM's sentiment (120 headlines) | 0.475 |
 | LLM replies that matched the JSON schema | 120 of 120 |
-| Spikes | none scored yet: 12 days of data, 14 needed |
+| Spikes | none scored yet: 14 days of collection are needed |
 
 Commands and details are in [docs/RESULTS.md](docs/RESULTS.md).
 
+## When something goes wrong
+| Problem | What happens |
+|---|---|
+| A row cannot be cleaned | it goes to `silver_quarantine` with a reason |
+| More than 20% of the newest 100 Dawn rows are rejected | silver is not replaced and the run fails |
+| No new RSS row for 24 hours | the `freshness` task of the `ingest` job fails; the tables are still updated |
+| A scheduled job fails | Databricks is set to email the person who deployed it |
+
+One broken feed out of five is only printed in the log. The checks run only when a job runs,
+so nothing warns while a schedule is paused.
+
 ## Limits
+- Spikes compare a day only with days that were collected in full, meaning the feeds were read
+  that day and the next. None can be scored until 14 such days exist.
 - There is no long history. GDELT returned no Dawn articles, so trends build up only from the
   day the ingest job starts. The older items in a feed are not a full record of those days.
 - The topic model learned from US headlines. On Dawn it is much weaker than on its holdout.
   The 0.544 figure compares it with section names, which is a rough check and not accuracy.
   It puts many Pakistani politics and cricket headlines under `world`.
+- On its own holdout the topic model is weakest on environment and science_tech (F1 0.57) and
+  business (0.62).
 - Sentiment is a word list. It agrees with the LLM on fewer than half of the headlines.
 
 ## Run locally

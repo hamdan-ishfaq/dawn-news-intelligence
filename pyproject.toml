@@ -1,6 +1,6 @@
 [project]
 name = "dawn-news-intelligence"
-version = "0.1.0"
+version = "0.1.1"
 description = "Databricks lakehouse over Dawn headlines: ingestion, medallion tables, topic model, dashboard"
 readme = "README.md"
 license = "MIT"

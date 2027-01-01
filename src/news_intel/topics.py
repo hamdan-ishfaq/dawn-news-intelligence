@@ -106,7 +106,10 @@ def train(rows: pd.DataFrame, min_df: int = 3) -> Pipeline:
 
 def evaluate(model: Pipeline, holdout: pd.DataFrame) -> dict[str, float]:
     predicted = model.predict(holdout["headline"])
+    names = sorted(set(holdout["topic"]))
+    scores = f1_score(holdout["topic"], predicted, labels=names, average=None)
     return {
+        **{f"f1_{name}": float(score) for name, score in zip(names, scores, strict=True)},
         "accuracy": float(accuracy_score(holdout["topic"], predicted)),
         "macro_f1": float(f1_score(holdout["topic"], predicted, average="macro")),
         "majority_accuracy": float(holdout["topic"].value_counts(normalize=True).iloc[0]),

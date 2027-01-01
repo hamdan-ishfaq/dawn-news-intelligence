@@ -19,6 +19,14 @@
 - An article's id is a hash of `https://www.dawn.com/news/<number>`. The slug is dropped.
 - Silver is rebuilt from bronze each run and only replaced if the quality checks pass.
 - Days are UTC days.
+- The rejected share is taken over the newest 100 Dawn rows (a whole read is never split).
+  Over all of bronze, old good rows would hide a feed that has just broken, and because bronze
+  is never edited, a share above 20% would block silver for ever.
+- The freshness check is a separate task, so a stale source fails the run without holding back
+  the tables. 24 hours is a judgement: Dawn publishes all day.
+- A spike baseline uses only days on which the feeds were read, and read again the next day.
+  Older items left in a feed would otherwise count as very quiet days. "Read" means the read
+  brought at least one new row. If GDELT coverage returns, backfilled days must count too.
 
 ## Model
 - TF-IDF (words and word pairs) with logistic regression, balanced class weights.
