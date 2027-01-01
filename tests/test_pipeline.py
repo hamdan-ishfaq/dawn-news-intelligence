@@ -5,8 +5,20 @@ import shutil
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
-from news_intel import bronze, gold, llm, registry, score, silver, topics, train
+from news_intel import (
+    bronze,
+    freshness,
+    gold,
+    llm,
+    rawfiles,
+    registry,
+    score,
+    silver,
+    topics,
+    train,
+)
 from news_intel.lake import Lake
 
 FIXTURE = Path(__file__).parent / "fixtures" / "headlines.json"
@@ -68,3 +80,31 @@ def test_pipeline_runs_twice_without_duplicates(lake: Lake) -> None:
     dashboard = Path(__file__).parents[1] / "dashboards" / "news_intelligence.lvdash.json"
     for dataset in json.loads(dashboard.read_text())["datasets"]:
         lake.spark.sql("".join(dataset["queryLines"])).collect()
+
+
+def test_first_read_of_a_feed_raises_no_spike(lake: Lake) -> None:
+    fetched = "2026-12-15T12:00:00+00:00"
+    days = [1 + i for i in range(14)] + [15] * 30
+    rows: list[dict[str, str | None]] = [
+        {
+            "source": "rss",
+            "title": f"headline {n}",
+            "url": f"https://www.dawn.com/news/{n}",
+            "published": f"202612{day:02d}T090000Z",
+            "fetched_at": fetched,
+        }
+        for n, day in enumerate(days)
+    ]
+    rawfiles.write(lake.settings.raw_dir / "rss" / "one.json", rows)
+    bronze.load(lake)
+    silver.build(lake)
+    scores = [
+        (r["article_id"], "world", 1.0, "neutral", 0.0, "1")
+        for r in lake.read("silver_articles").collect()
+    ]
+    lake.overwrite("article_scores", lake.spark.createDataFrame(scores, score.SCORES_SCHEMA))
+    gold.build(lake)
+    assert lake.read("gold_spikes").filter("is_spike").count() == 0
+    # The same rows read as stale: nothing new has arrived since that day.
+    with pytest.raises(freshness.StaleSourceError, match="2026-12-15"):
+        freshness.check(lake)
