@@ -1,13 +1,42 @@
 # Decisions
 
 ## Data
-- Dawn's robots.txt blocks `/archive` and says no AI training. So this project does not scrape
-  dawn.com pages, stores no article bodies and trains no model on Dawn text.
-- Live data comes from Dawn's RSS feeds. Only title, link, published time and section are kept.
-- History comes from the GDELT DOC 2.0 API (about three months).
-- The topic model is trained on the News Category Dataset (CC BY 4.0).
+- Dawn's robots.txt blocks `/archive`, asks for no AI training and disallows some AI crawlers.
+  So this project does not scrape dawn.com pages, stores no article text and trains no model on
+  Dawn headlines. It reads the RSS feeds Dawn publishes.
+- From each feed item only title, link, published time and section are kept. The description and
+  body are dropped before anything is written.
+- History was meant to come from the GDELT DOC 2.0 API. On 1 January 2027 it returned no
+  dawn.com articles (see RESULTS.md), so the history is whatever the RSS job has collected. The
+  GDELT step is kept and tested in case coverage returns.
+- GDELT's `domain:dawn.com` also matches other sites ending in "dawn.com". Silver quarantines
+  them as `not_dawn`. GDELT's time is when it saw a page, so an RSS time wins when both exist.
+- The topic model is trained on the News Category Dataset (CC BY 4.0, checked through Kaggle's
+  API on 1 January 2027). The file is downloaded, never committed.
 
-## Tooling
-- uv, Python 3.12 (the version on Databricks serverless environment 5).
-- Spark, Delta and a Java runtime (jdk4py) are development dependencies only, because
-  Databricks provides them.
+## Tables
+- Bronze is insert-only, keyed on source, URL and title, so an edited headline is kept.
+- An article's id is a hash of `https://www.dawn.com/news/<number>`. The slug is dropped.
+- Silver is rebuilt from bronze each run and only replaced if the quality checks pass.
+- Days are UTC days.
+
+## Model
+- TF-IDF (words and word pairs) with logistic regression, balanced class weights.
+- Nine topics: business, crime, entertainment, environment, health, politics, science_tech,
+  sport, world. The mapping is in `topics.py`.
+- The holdout is a fixed fifth of the dataset, chosen by a hash of the headline.
+- A new model becomes `@champion` only if its macro F1 on that holdout is strictly higher.
+  The training data does not change, so the weekly retrain normally keeps the champion.
+- Sentiment is the VADER word list (MIT licence), not a trained model.
+- Scoring runs on the driver with pandas. The headline volume is small.
+
+## LLM
+- `ai_query` labels a fixed sample of headlines for evaluation and writes the weekly brief. Its
+  labels are never used for training. Replies must match a JSON schema and are checked again.
+- Agreement with the LLM is not accuracy: the LLM can be wrong too.
+
+## Databricks
+- The bundle does not contain the workspace host. Bundles cannot use a variable for it, so it
+  comes from `DATABRICKS_HOST` or a CLI profile.
+- The jobs create the schema and volume themselves. All schedules are deployed paused.
+- Spark, Delta and a Java runtime (jdk4py) are development dependencies only.
