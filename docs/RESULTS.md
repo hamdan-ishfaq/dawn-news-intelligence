@@ -1,7 +1,7 @@
 # Results
 
-All numbers were measured on 1 January 2027 on a laptop (local Spark, `local[4]`, 3 GB driver).
-Nothing here was run on Databricks.
+The first sections were measured on 1 January 2027 on a laptop (local Spark, `local[4]`, 3 GB
+driver). The Databricks run is at the end.
 
 ## Ingestion
 `uv run news-intel fetch-rss bronze silver`, then `uv run python scripts/measure.py`.
@@ -60,7 +60,6 @@ daily topics 40, spikes 84, weekly inputs 15, evaluation sample 120.
 | Measure | Value |
 |---|---|
 | Same topic as Dawn's section (Business, Sport, World), 79 headlines | 0.544 |
-| Agreement with LLM labels | not yet run on Databricks |
 | Predicted topics (120 articles) | world 53, business 23, politics 13, sport 10, crime 8, environment 5, science_tech 3, health 3, entertainment 2 |
 | Tone (VADER) | negative 43, neutral 43, positive 34 |
 
@@ -73,11 +72,32 @@ No day has a spike score yet, because 14 earlier days with data are needed and t
 days in total. The detection is covered by tests on made-up series.
 
 ## Checks
-`uv run ruff check . && uv run mypy && uv run pytest`: clean, 37 tests passed. The bundle and
-job files were validated against the Databricks CLI's JSON schema with no errors. The CLI itself
-was not run.
+`uv run ruff check . && uv run mypy && uv run pytest`: clean, 37 tests passed.
+
+## On Databricks
+The `rebuild` job ran on serverless compute on 2 January 2027 (Pakistan time). All nine steps
+succeeded: fetch_rss, bronze, silver, train, score, gold, llm_label, evaluate, brief. Dawn and
+Hugging Face were reachable from serverless. The LLM was `databricks-gpt-oss-120b`.
+
+| Measure | Value |
+|---|---|
+| Bronze rows | 129 (120 RSS, 9 GDELT) |
+| Silver articles, quarantined | 120, 9 |
+| Quality checks | 6 of 6 passed |
+| Holdout accuracy, macro F1 | 0.7711, 0.7088 (same as local) |
+| LLM labels stored, valid | 120, 120 |
+| Topic model agrees with the LLM | 0.342 (120 headlines) |
+| Sentiment agrees with the LLM | 0.475 (120 headlines) |
+| Agreement with Dawn's section, topic model and LLM | 0.544 and 0.582 (79 headlines) |
+| Weekly briefs | 1, for the week of 21 December 2026 |
+
+The topic model's largest disagreements with the LLM: 25 headlines the LLM calls politics and 12
+it calls sport are `world` to the model. The LLM also differs from Dawn's sections, so the
+section check is a weak yardstick for both, and the LLM's labels are not ground truth.
+
+An earlier run was cancelled because the GDELT history step was still waiting after 18 minutes;
+`rebuild` no longer calls it.
 
 ## Not yet run on Databricks
-Bundle deploy, the three jobs, the volume and Unity Catalog tables, model registration in Unity
-Catalog, `ai_query` labels and the weekly brief, the dashboard, Genie, and outbound access to
-Dawn, GDELT and Hugging Face from serverless.
+The separate ingest and retrain jobs (their steps ran inside `rebuild`), any schedule, and
+Genie.

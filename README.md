@@ -7,7 +7,8 @@ dashboard and an asset bundle.
 This was first built as a three-person course project on Databricks. This repository is a
 rebuild by Hamdan with a different data source, and its numbers are its own.
 
-**Status:** runs locally on real data. **Not yet run on Databricks.**
+**Status:** the full `rebuild` job ran on Databricks (serverless, Unity Catalog) on 2 January 2027;
+all nine steps succeeded. It also runs locally. Schedules are deployed paused.
 
 ## Flow
 
@@ -17,7 +18,7 @@ Dawn RSS ──┐                          silver_articles ── article_score
 GDELT ─────┘   (volume)    (MERGE)    silver_quarantine       @champion model (MLflow)
 ```
 
-## Measured (1 January 2027, local run)
+## Measured (1 and 2 January 2027)
 
 | | |
 |---|---|
@@ -26,7 +27,10 @@ GDELT ─────┘   (volume)    (MERGE)    silver_quarantine       @champ
 | Second run over the same raw files | 0 new bronze rows, same table counts |
 | Topic model, open holdout (24,166 headlines) | accuracy 0.771, macro F1 0.709 |
 | Majority-class baseline on that holdout | 0.292 |
-| Agreement with Dawn's Business, Sport and World sections (79 headlines) | 0.544 |
+| Agreement with Dawn's Business, Sport and World sections (79 headlines) | topic model 0.544, LLM 0.582 |
+| Topic model agrees with the LLM's topic (120 headlines) | 0.342 |
+| Word-list sentiment agrees with the LLM's sentiment (120 headlines) | 0.475 |
+| LLM replies that matched the JSON schema | 120 of 120 |
 | Spikes | none scored yet: 12 days of data, 14 needed |
 
 Commands and details are in [docs/RESULTS.md](docs/RESULTS.md).
@@ -36,9 +40,8 @@ Commands and details are in [docs/RESULTS.md](docs/RESULTS.md).
   day the ingest job starts. The older items in a feed are not a full record of those days.
 - The topic model learned from US headlines. On Dawn it is much weaker than on its holdout.
   The 0.544 figure compares it with section names, which is a rough check and not accuracy.
-- Sentiment is a word list and has not been validated.
-- The LLM labels, the weekly brief, the dashboard, the jobs and Unity Catalog registration have
-  not been run.
+  It puts many Pakistani politics and cricket headlines under `world`.
+- Sentiment is a word list. It agrees with the LLM on fewer than half of the headlines.
 
 ## Run locally
 Needs [uv](https://docs.astral.sh/uv/). Java comes from the `jdk4py` package.
@@ -54,7 +57,7 @@ uv run ruff check . && uv run mypy && uv run pytest
 The first `train` downloads the dataset (87 MB) to `data/`.
 
 ## Deploy to Databricks
-Not yet run. Needs the Databricks CLI, `uv` and a SQL warehouse id (SQL Warehouses, your
+Needs the Databricks CLI, `uv` and a SQL warehouse id (SQL Warehouses, your
 warehouse, Connection details).
 
 ```sh
