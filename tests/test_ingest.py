@@ -66,3 +66,16 @@ def test_bronze_merge_adds_nothing_twice(lake: Lake) -> None:
     rawfiles.write(lake.settings.raw_dir / "rss" / "two.json", [row, {**row, "title": "B"}])
     assert bronze.load(lake) == 1
     assert lake.read("bronze_articles").count() == 3
+
+
+def test_history_gives_up_when_the_api_is_unreachable(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def get(url: str) -> bytes:
+        calls.append(url)
+        raise http.FetchError("down")
+
+    history = gdelt.History(tmp_path, get=get, sleep=lambda s: None)
+    with pytest.raises(http.FetchError, match="run again to resume"):
+        gdelt.fetch(tmp_path, days=30, history=history)
+    assert len(calls) == gdelt.MAX_FAILED_IN_A_ROW

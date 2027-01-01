@@ -18,6 +18,8 @@ MAX_ROWS = 250
 PAUSE_SECONDS = 6.5
 MIN_WINDOW = timedelta(minutes=15)
 STAMP = "%Y%m%d%H%M%S"
+# After this many days in a row fail, the API is unreachable and waiting longer is useless.
+MAX_FAILED_IN_A_ROW = 3
 
 
 def url_for(start: datetime, end: datetime) -> str:
@@ -111,17 +113,23 @@ class History:
         )
 
 
-def fetch(raw_dir: Path, days: int = 92, now: datetime | None = None) -> int:
+def fetch(
+    raw_dir: Path, days: int = 92, now: datetime | None = None, history: History | None = None
+) -> int:
     now = (now or datetime.now(UTC)).replace(microsecond=0)
-    history = History(raw_dir)
-    total = 0
+    history = history or History(raw_dir)
+    total = in_a_row = 0
     failed = []
     for start, end in day_windows(now - timedelta(days=days), now):
         try:
             total += history.window(start, end, now)
+            in_a_row = 0
         except (http.FetchError, ValueError) as error:
             failed.append(start.date().isoformat())
             print(f"window {start.date()} failed: {error}", flush=True)
+            in_a_row += 1
+            if in_a_row >= MAX_FAILED_IN_A_ROW:
+                break
     print(f"requests={history.requests} rows={total} full_windows={history.truncated}")
     if failed:
         raise http.FetchError(f"{len(failed)} days failed, run again to resume: {failed}")
