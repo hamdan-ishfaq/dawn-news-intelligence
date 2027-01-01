@@ -58,8 +58,23 @@ def split(cleaned: DataFrame) -> tuple[DataFrame, DataFrame, DataFrame]:
     return valid, quarantine, articles
 
 
+def recent_rows(cleaned: DataFrame) -> tuple[int, int]:
+    """(rows, rejected rows) among the newest Dawn rows. Rows of one read are kept together."""
+    dawn = cleaned.select("fetched_at", F.col("c.reason").alias("reason")).filter(
+        "reason is null or reason != 'not_dawn'"
+    )
+    newest = dawn.orderBy(F.col("fetched_at").desc()).limit(quality.RECENT_ROWS).collect()
+    if len(newest) == quality.RECENT_ROWS:
+        dawn = dawn.filter(F.col("fetched_at") >= newest[-1]["fetched_at"])
+    return dawn.count(), dawn.filter("reason is not null").count()
+
+
 def measure(
-    bronze: DataFrame, valid: DataFrame, quarantine: DataFrame, articles: DataFrame
+    bronze: DataFrame,
+    cleaned: DataFrame,
+    valid: DataFrame,
+    quarantine: DataFrame,
+    articles: DataFrame,
 ) -> quality.SilverStats:
     required = ("article_id", "url", "title", "published_at")
     nulls = F.sum(
@@ -77,22 +92,25 @@ def measure(
         ).alias("future"),
     ).first()
     assert row is not None
+    recent, recent_bad = recent_rows(cleaned)
     return quality.SilverStats(
         bronze_rows=bronze.count(),
         quarantined_rows=quarantine.count(),
-        not_dawn_rows=quarantine.filter("reason = 'not_dawn'").count(),
         valid_rows=valid.count(),
         articles=row["n"],
         distinct_ids=row["ids"],
         null_fields=row["nulls"] or 0,
         future_articles=row["future"],
+        recent_rows=recent,
+        recent_bad_rows=recent_bad,
     )
 
 
 def build(lake: Lake) -> quality.SilverStats:
     bronze = lake.read("bronze_articles")
-    valid, quarantine, articles = split(cleaned_rows(bronze))
-    stats = measure(bronze, valid, quarantine, articles)
+    cleaned = cleaned_rows(bronze)
+    valid, quarantine, articles = split(cleaned)
+    stats = measure(bronze, cleaned, valid, quarantine, articles)
     results = quality.checks(stats)
     lake.overwrite("silver_quarantine", quarantine)
     lake.overwrite(

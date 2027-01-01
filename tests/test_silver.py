@@ -100,3 +100,29 @@ def test_failed_check_raises_and_keeps_old_silver(lake: Lake) -> None:
         silver.build(lake)
     assert not lake.exists("silver_articles")
     assert lake.read("dq_results").filter("not passed").count() > 0
+
+
+def batch(name: str, fetched_at: str, numbers: range, published: str, lake: Lake) -> None:
+    rows = [
+        record("rss", f"t{n}", f"https://www.dawn.com/news/{n}", published)
+        | {"fetched_at": fetched_at}
+        for n in numbers
+    ]
+    rawfiles.write(lake.settings.raw_dir / "rss" / f"{name}.json", rows)
+
+
+def test_a_broken_feed_is_not_hidden_by_older_good_rows(lake: Lake) -> None:
+    batch("old", "2026-12-01T00:00:00+00:00", range(200), "20261201T000000Z", lake)
+    bronze.load(lake)
+    silver.build(lake)
+    # 30 of the newest rows have no readable time: 13% of all rows, 30% of the recent ones.
+    batch("good", "2026-12-02T00:00:00+00:00", range(200, 270), "20261202T000000Z", lake)
+    batch("bad", "2026-12-03T00:00:00+00:00", range(270, 300), "nonsense", lake)
+    bronze.load(lake)
+    with pytest.raises(quality.DataQualityError, match="quarantine_share"):
+        silver.build(lake)
+    assert lake.read("silver_articles").count() == 200
+    # Once the feed is healthy again the same bad rows no longer block silver.
+    batch("fixed", "2026-12-04T00:00:00+00:00", range(300, 400), "20261204T000000Z", lake)
+    bronze.load(lake)
+    assert silver.build(lake).articles == 370

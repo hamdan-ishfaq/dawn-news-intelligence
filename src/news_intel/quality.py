@@ -3,18 +3,22 @@
 from dataclasses import dataclass
 
 MAX_BAD_SHARE = 0.2
+# The share is taken over the newest rows only. Over all of bronze, old good rows would hide
+# a feed that has just broken, and old bad rows (bronze is never edited) could block for ever.
+RECENT_ROWS = 100
 
 
 @dataclass(frozen=True)
 class SilverStats:
     bronze_rows: int
     quarantined_rows: int
-    not_dawn_rows: int
     valid_rows: int
     articles: int
     distinct_ids: int
     null_fields: int
     future_articles: int
+    recent_rows: int  # newest Dawn rows; rows from other sites are not counted
+    recent_bad_rows: int
 
 
 @dataclass(frozen=True)
@@ -29,11 +33,7 @@ class DataQualityError(RuntimeError):
 
 
 def checks(s: SilverStats) -> list[Check]:
-    # Rows from other sites are an expected part of the GDELT domain match, so they are
-    # left out of the share of Dawn rows that could not be used.
-    dawn_rows = s.bronze_rows - s.not_dawn_rows
-    bad = s.quarantined_rows - s.not_dawn_rows
-    share = bad / dawn_rows if dawn_rows else 0.0
+    share = s.recent_bad_rows / s.recent_rows if s.recent_rows else 0.0
     return [
         Check("articles_not_empty", s.articles > 0, f"{s.articles} articles"),
         Check("article_id_unique", s.articles == s.distinct_ids, f"{s.distinct_ids} ids"),
@@ -44,7 +44,11 @@ def checks(s: SilverStats) -> list[Check]:
             s.bronze_rows == s.quarantined_rows + s.valid_rows,
             f"{s.bronze_rows} = {s.quarantined_rows} quarantined + {s.valid_rows} valid",
         ),
-        Check("quarantine_share", share <= MAX_BAD_SHARE, f"{share:.3f} of Dawn rows"),
+        Check(
+            "quarantine_share",
+            share <= MAX_BAD_SHARE,
+            f"{share:.3f} of the newest {s.recent_rows} Dawn rows",
+        ),
     ]
 
 
