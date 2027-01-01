@@ -27,9 +27,9 @@ DATASETS = {
         FROM gold_spikes WHERE is_spike ORDER BY day DESC""",
     "scores": "SELECT day, section, score FROM gold_spikes WHERE score IS NOT NULL",
     "freshness": """
-        SELECT source, raw_rows, articles, latest_published, latest_fetched,
-               round((unix_timestamp() - unix_timestamp(latest_fetched)) / 3600, 1)
-                 AS hours_since_fetch
+        SELECT source, raw_rows, articles, latest_published, last_new_row,
+               round((unix_timestamp() - unix_timestamp(last_new_row)) / 3600, 1)
+                 AS hours_since_new_row
         FROM gold_source_freshness""",
     "quarantine": "SELECT source, reason, rows FROM gold_quarantine ORDER BY rows DESC",
     "checks": "SELECT check_name, passed, detail FROM dq_results",
@@ -242,8 +242,8 @@ def build() -> dict[str, Any]:
                                 "raw_rows",
                                 "articles",
                                 "latest_published",
-                                "latest_fetched",
-                                "hours_since_fetch",
+                                "last_new_row",
+                                "hours_since_new_row",
                             ],
                             "Source freshness",
                         ),

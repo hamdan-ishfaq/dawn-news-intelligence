@@ -53,7 +53,7 @@
       "name": "freshness",
       "displayName": "freshness",
       "queryLines": [
-        "SELECT source, raw_rows, articles, latest_published, latest_fetched,\n               round((unix_timestamp() - unix_timestamp(latest_fetched)) / 3600, 1)\n                 AS hours_since_fetch\n        FROM gold_source_freshness"
+        "SELECT source, raw_rows, articles, latest_published, last_new_row,\n               round((unix_timestamp() - unix_timestamp(last_new_row)) / 3600, 1)\n                 AS hours_since_new_row\n        FROM gold_source_freshness"
       ]
     },
     {
@@ -659,12 +659,12 @@
                       "expression": "`latest_published`"
                     },
                     {
-                      "name": "latest_fetched",
-                      "expression": "`latest_fetched`"
+                      "name": "last_new_row",
+                      "expression": "`last_new_row`"
                     },
                     {
-                      "name": "hours_since_fetch",
-                      "expression": "`hours_since_fetch`"
+                      "name": "hours_since_new_row",
+                      "expression": "`hours_since_new_row`"
                     }
                   ],
                   "disaggregated": true
@@ -693,12 +693,12 @@
                     "displayName": "latest_published"
                   },
                   {
-                    "fieldName": "latest_fetched",
-                    "displayName": "latest_fetched"
+                    "fieldName": "last_new_row",
+                    "displayName": "last_new_row"
                   },
                   {
-                    "fieldName": "hours_since_fetch",
-                    "displayName": "hours_since_fetch"
+                    "fieldName": "hours_since_new_row",
+                    "displayName": "hours_since_new_row"
                   }
                 ]
               },

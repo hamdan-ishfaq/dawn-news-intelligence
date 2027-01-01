@@ -81,7 +81,7 @@ def build(lake: Lake) -> None:
         .groupBy("source")
         .agg(
             F.count("*").alias("raw_rows"),
-            F.max(F.to_timestamp("fetched_at")).alias("latest_fetched"),
+            F.max(F.to_timestamp("fetched_at")).alias("last_new_row"),
         )
     )
     silver = (
