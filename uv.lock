@@ -413,7 +413,7 @@ dev = [
 requires-dist = [
     { name = "mlflow", specifier = ">=3,<4" },
     { name = "pandas", specifier = ">=2,<3" },
-    { name = "scikit-learn", specifier = ">=1.5" },
+    { name = "scikit-learn", specifier = ">=1.5,<1.14" },
     { name = "vadersentiment", specifier = ">=3.3" },
 ]
 

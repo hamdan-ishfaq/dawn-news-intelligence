@@ -11,7 +11,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "mlflow>=3,<4",
     "pandas>=2,<3",
-    "scikit-learn>=1.5",
+    "scikit-learn>=1.5,<1.14",
     "vaderSentiment>=3.3",
 ]
 
