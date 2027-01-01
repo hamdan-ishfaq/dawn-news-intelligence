@@ -15,7 +15,7 @@ class Settings:
     schema: str = "news_intel"
     volume: str = "raw_files"
     data_dir: Path = Path("data")
-    llm_endpoint: str = "databricks-meta-llama-3-3-70b-instruct"
+    llm_endpoint: str = "databricks-gpt-oss-120b"
     eval_sample: int = 200
     databricks: bool = False
 

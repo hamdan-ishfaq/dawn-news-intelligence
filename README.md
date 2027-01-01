@@ -78,9 +78,9 @@ databricks fs cp data/volume/reference/news_category.json \
   dbfs:/Volumes/workspace/news_intel/raw_files/reference/news_category.json
 ```
 
-The default LLM endpoint is `databricks-meta-llama-3-3-70b-instruct`. Databricks has announced
-its retirement in Europe and Asia Pacific on 31 January 2027; override it with
-`--var llm_endpoint=<name>`.
+The default LLM endpoint is `databricks-gpt-oss-120b`. Endpoints differ by region; use another
+with `--var llm_endpoint=<name>`. The `rebuild` job does not call GDELT, because GDELT has no Dawn
+articles; `fetch-history` can still be run by hand.
 
 ## Layout
 | Path | Content |

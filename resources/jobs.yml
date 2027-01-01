@@ -178,23 +178,10 @@ resources:
               - --catalog=${var.catalog}
               - --schema=${var.schema}
               - --llm-endpoint=${var.llm_endpoint}
-        - task_key: fetch_history
-          environment_key: default
-          depends_on:
-            - task_key: fetch_rss
-          run_if: ALL_DONE
-          python_wheel_task:
-            package_name: dawn_news_intelligence
-            entry_point: news-intel
-            parameters:
-              - fetch-history
-              - --catalog=${var.catalog}
-              - --schema=${var.schema}
-              - --llm-endpoint=${var.llm_endpoint}
         - task_key: bronze
           environment_key: default
           depends_on:
-            - task_key: fetch_history
+            - task_key: fetch_rss
           run_if: ALL_DONE
           python_wheel_task:
             package_name: dawn_news_intelligence

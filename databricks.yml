@@ -19,7 +19,7 @@ variables:
     default: news_intel
   llm_endpoint:
     # Check that the endpoint still exists in your region before deploying.
-    default: databricks-meta-llama-3-3-70b-instruct
+    default: databricks-gpt-oss-120b
   warehouse_id:
     description: SQL warehouse that runs the dashboard queries
 
