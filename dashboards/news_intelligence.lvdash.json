@@ -18,7 +18,7 @@
       "name": "briefs",
       "displayName": "briefs",
       "queryLines": [
-        "SELECT week_start, summary, themes FROM weekly_briefs\n        ORDER BY week_start DESC LIMIT 4"
+        "SELECT week_start, split_part(line, ': ', 1) AS theme,\n               substring(line, locate(': ', line) + 2) AS detail\n        FROM (SELECT * FROM weekly_briefs ORDER BY week_start DESC LIMIT 1)\n        LATERAL VIEW posexplode(concat(array(concat('Summary: ', summary)), split(themes, '\\n')))\n          AS position, line\n        ORDER BY position"
       ]
     },
     {
@@ -81,7 +81,7 @@
       "name": "agreement",
       "displayName": "agreement",
       "queryLines": [
-        "SELECT metric, round(value, 4) AS value, n FROM eval_results"
+        "SELECT CASE metric\n                 WHEN 'section_proxy_topic_agreement' THEN 'Topic model and Dawn section name'\n                 WHEN 'llm_topic_agreement' THEN 'Topic model and LLM'\n                 WHEN 'llm_sentiment_agreement' THEN 'Word-list tone and LLM'\n                 ELSE metric END AS compared,\n               concat(round(100 * value, 1), '%') AS agree, n AS headlines\n        FROM eval_results"
       ]
     }
   ],
@@ -96,7 +96,9 @@
             "name": "overview_title",
             "multilineTextboxSpec": {
               "lines": [
-                "## Dawn headlines"
+                "## What Dawn is reporting\n",
+                "\n",
+                "Headlines from the public RSS feeds of Dawn, a Pakistani newspaper, collected and cleaned on Databricks. A feed lists only recent items, so the days before collection started look quieter than they were."
               ]
             }
           },
@@ -104,7 +106,7 @@
             "x": 0,
             "y": 0,
             "width": 6,
-            "height": 1
+            "height": 2
           }
         },
         {
@@ -142,7 +144,7 @@
           },
           "position": {
             "x": 0,
-            "y": 1,
+            "y": 2,
             "width": 2,
             "height": 3
           }
@@ -182,7 +184,7 @@
           },
           "position": {
             "x": 2,
-            "y": 1,
+            "y": 2,
             "width": 2,
             "height": 3
           }
@@ -222,7 +224,7 @@
           },
           "position": {
             "x": 4,
-            "y": 1,
+            "y": 2,
             "width": 2,
             "height": 3
           }
@@ -262,21 +264,21 @@
                   "scale": {
                     "type": "temporal"
                   },
-                  "displayName": "day"
+                  "displayName": "Day"
                 },
                 "y": {
                   "fieldName": "sum(articles)",
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "articles"
+                  "displayName": "Articles"
                 },
                 "color": {
                   "fieldName": "section",
                   "scale": {
                     "type": "categorical"
                   },
-                  "displayName": "section"
+                  "displayName": "Section"
                 }
               },
               "frame": {
@@ -287,7 +289,7 @@
           },
           "position": {
             "x": 0,
-            "y": 4,
+            "y": 5,
             "width": 6,
             "height": 6
           }
@@ -306,12 +308,12 @@
                       "expression": "`week_start`"
                     },
                     {
-                      "name": "summary",
-                      "expression": "`summary`"
+                      "name": "theme",
+                      "expression": "`theme`"
                     },
                     {
-                      "name": "themes",
-                      "expression": "`themes`"
+                      "name": "detail",
+                      "expression": "`detail`"
                     }
                   ],
                   "disaggregated": true
@@ -325,27 +327,27 @@
                 "columns": [
                   {
                     "fieldName": "week_start",
-                    "displayName": "week_start"
+                    "displayName": "Week start"
                   },
                   {
-                    "fieldName": "summary",
-                    "displayName": "summary"
+                    "fieldName": "theme",
+                    "displayName": "Theme"
                   },
                   {
-                    "fieldName": "themes",
-                    "displayName": "themes"
+                    "fieldName": "detail",
+                    "displayName": "Detail"
                   }
                 ]
               },
               "frame": {
-                "title": "Weekly brief (written by an LLM)",
+                "title": "Latest weekly brief (written by an LLM from headlines only)",
                 "showTitle": true
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 10,
+            "y": 11,
             "width": 6,
             "height": 6
           }
@@ -357,6 +359,24 @@
       "displayName": "Topics and spikes",
       "pageType": "PAGE_TYPE_CANVAS",
       "layout": [
+        {
+          "widget": {
+            "name": "topics_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## What the headlines are about\n",
+                "\n",
+                "A model trained on US headlines guesses each topic, so it puts many Pakistani politics and cricket stories under world. Tone comes from a word list. A spike is a day far above the previous 14 days of data, so both spike panels stay empty until there are enough days."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
         {
           "widget": {
             "name": "topic_days",
@@ -392,21 +412,21 @@
                   "scale": {
                     "type": "temporal"
                   },
-                  "displayName": "day"
+                  "displayName": "Day"
                 },
                 "y": {
                   "fieldName": "sum(articles)",
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "articles"
+                  "displayName": "Articles"
                 },
                 "color": {
                   "fieldName": "topic",
                   "scale": {
                     "type": "categorical"
                   },
-                  "displayName": "topic"
+                  "displayName": "Topic"
                 }
               },
               "frame": {
@@ -417,7 +437,7 @@
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 2,
             "width": 6,
             "height": 6
           }
@@ -457,21 +477,35 @@
                   "scale": {
                     "type": "categorical"
                   },
-                  "displayName": "topic"
+                  "displayName": "Topic"
                 },
                 "y": {
                   "fieldName": "sum(articles)",
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "articles"
+                  "displayName": "Articles"
                 },
                 "color": {
                   "fieldName": "sentiment",
                   "scale": {
-                    "type": "categorical"
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "positive",
+                        "color": "#00A972"
+                      },
+                      {
+                        "value": "neutral",
+                        "color": "#919191"
+                      },
+                      {
+                        "value": "negative",
+                        "color": "#D1495B"
+                      }
+                    ]
                   },
-                  "displayName": "sentiment"
+                  "displayName": "Sentiment"
                 }
               },
               "frame": {
@@ -482,7 +516,7 @@
           },
           "position": {
             "x": 0,
-            "y": 6,
+            "y": 8,
             "width": 6,
             "height": 6
           }
@@ -522,21 +556,21 @@
                   "scale": {
                     "type": "temporal"
                   },
-                  "displayName": "day"
+                  "displayName": "Day"
                 },
                 "y": {
                   "fieldName": "sum(score)",
                   "scale": {
                     "type": "quantitative"
                   },
-                  "displayName": "score"
+                  "displayName": "Score"
                 },
                 "color": {
                   "fieldName": "section",
                   "scale": {
                     "type": "categorical"
                   },
-                  "displayName": "section"
+                  "displayName": "Section"
                 }
               },
               "frame": {
@@ -547,7 +581,7 @@
           },
           "position": {
             "x": 0,
-            "y": 12,
+            "y": 14,
             "width": 6,
             "height": 5
           }
@@ -593,23 +627,23 @@
                 "columns": [
                   {
                     "fieldName": "day",
-                    "displayName": "day"
+                    "displayName": "Day"
                   },
                   {
                     "fieldName": "section",
-                    "displayName": "section"
+                    "displayName": "Section"
                   },
                   {
                     "fieldName": "articles",
-                    "displayName": "articles"
+                    "displayName": "Articles"
                   },
                   {
                     "fieldName": "baseline_mean",
-                    "displayName": "baseline_mean"
+                    "displayName": "Baseline mean"
                   },
                   {
                     "fieldName": "score",
-                    "displayName": "score"
+                    "displayName": "Score"
                   }
                 ]
               },
@@ -621,7 +655,7 @@
           },
           "position": {
             "x": 0,
-            "y": 17,
+            "y": 19,
             "width": 6,
             "height": 5
           }
@@ -633,6 +667,24 @@
       "displayName": "Data health",
       "pageType": "PAGE_TYPE_CANVAS",
       "layout": [
+        {
+          "widget": {
+            "name": "health_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Can you trust these numbers?\n",
+                "\n",
+                "When each source last delivered, which quality checks passed, which rows were rejected and why, how the model scored on headlines it had not seen, and how often two methods agree."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
         {
           "widget": {
             "name": "fresh",
@@ -678,27 +730,27 @@
                 "columns": [
                   {
                     "fieldName": "source",
-                    "displayName": "source"
+                    "displayName": "Source"
                   },
                   {
                     "fieldName": "raw_rows",
-                    "displayName": "raw_rows"
+                    "displayName": "Raw rows"
                   },
                   {
                     "fieldName": "articles",
-                    "displayName": "articles"
+                    "displayName": "Articles"
                   },
                   {
                     "fieldName": "latest_published",
-                    "displayName": "latest_published"
+                    "displayName": "Latest published"
                   },
                   {
                     "fieldName": "last_new_row",
-                    "displayName": "last_new_row"
+                    "displayName": "Last new row"
                   },
                   {
                     "fieldName": "hours_since_new_row",
-                    "displayName": "hours_since_new_row"
+                    "displayName": "Hours since new row"
                   }
                 ]
               },
@@ -710,7 +762,7 @@
           },
           "position": {
             "x": 0,
-            "y": 0,
+            "y": 2,
             "width": 6,
             "height": 4
           }
@@ -748,15 +800,15 @@
                 "columns": [
                   {
                     "fieldName": "check_name",
-                    "displayName": "check_name"
+                    "displayName": "Check name"
                   },
                   {
                     "fieldName": "passed",
-                    "displayName": "passed"
+                    "displayName": "Passed"
                   },
                   {
                     "fieldName": "detail",
-                    "displayName": "detail"
+                    "displayName": "Detail"
                   }
                 ]
               },
@@ -768,7 +820,7 @@
           },
           "position": {
             "x": 0,
-            "y": 4,
+            "y": 6,
             "width": 3,
             "height": 5
           }
@@ -806,15 +858,15 @@
                 "columns": [
                   {
                     "fieldName": "source",
-                    "displayName": "source"
+                    "displayName": "Source"
                   },
                   {
                     "fieldName": "reason",
-                    "displayName": "reason"
+                    "displayName": "Reason"
                   },
                   {
                     "fieldName": "rows",
-                    "displayName": "rows"
+                    "displayName": "Rows"
                   }
                 ]
               },
@@ -826,7 +878,7 @@
           },
           "position": {
             "x": 3,
-            "y": 4,
+            "y": 6,
             "width": 3,
             "height": 5
           }
@@ -876,27 +928,27 @@
                 "columns": [
                   {
                     "fieldName": "version",
-                    "displayName": "version"
+                    "displayName": "Version"
                   },
                   {
                     "fieldName": "promoted",
-                    "displayName": "promoted"
+                    "displayName": "Promoted"
                   },
                   {
                     "fieldName": "accuracy",
-                    "displayName": "accuracy"
+                    "displayName": "Accuracy"
                   },
                   {
                     "fieldName": "macro_f1",
-                    "displayName": "macro_f1"
+                    "displayName": "Macro F1"
                   },
                   {
                     "fieldName": "majority_accuracy",
-                    "displayName": "majority_accuracy"
+                    "displayName": "Majority accuracy"
                   },
                   {
                     "fieldName": "holdout_rows",
-                    "displayName": "holdout_rows"
+                    "displayName": "Holdout rows"
                   }
                 ]
               },
@@ -908,7 +960,7 @@
           },
           "position": {
             "x": 0,
-            "y": 9,
+            "y": 11,
             "width": 6,
             "height": 4
           }
@@ -923,16 +975,16 @@
                   "datasetName": "agreement",
                   "fields": [
                     {
-                      "name": "metric",
-                      "expression": "`metric`"
+                      "name": "compared",
+                      "expression": "`compared`"
                     },
                     {
-                      "name": "value",
-                      "expression": "`value`"
+                      "name": "agree",
+                      "expression": "`agree`"
                     },
                     {
-                      "name": "n",
-                      "expression": "`n`"
+                      "name": "headlines",
+                      "expression": "`headlines`"
                     }
                   ],
                   "disaggregated": true
@@ -945,16 +997,16 @@
               "encodings": {
                 "columns": [
                   {
-                    "fieldName": "metric",
-                    "displayName": "metric"
+                    "fieldName": "compared",
+                    "displayName": "Compared"
                   },
                   {
-                    "fieldName": "value",
-                    "displayName": "value"
+                    "fieldName": "agree",
+                    "displayName": "Agree"
                   },
                   {
-                    "fieldName": "n",
-                    "displayName": "n"
+                    "fieldName": "headlines",
+                    "displayName": "Headlines"
                   }
                 ]
               },
@@ -966,7 +1018,7 @@
           },
           "position": {
             "x": 0,
-            "y": 13,
+            "y": 15,
             "width": 6,
             "height": 4
           }

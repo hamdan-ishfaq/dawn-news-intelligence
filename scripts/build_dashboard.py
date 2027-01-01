@@ -6,6 +6,21 @@ from typing import Any
 
 OUTPUT = Path(__file__).resolve().parents[1] / "dashboards" / "news_intelligence.lvdash.json"
 
+OVERVIEW = (
+    "Headlines from the public RSS feeds of Dawn, a Pakistani newspaper, collected and cleaned "
+    "on Databricks. A feed lists only recent items, so the days before collection started look "
+    "quieter than they were."
+)
+TOPICS = (
+    "A model trained on US headlines guesses each topic, so it puts many Pakistani politics and "
+    "cricket stories under world. Tone comes from a word list. A spike is a day far above the "
+    "previous 14 days of data, so both spike panels stay empty until there are enough days."
+)
+HEALTH = (
+    "When each source last delivered, which quality checks passed, which rows were rejected and "
+    "why, how the model scored on headlines it had not seen, and how often two methods agree."
+)
+
 DATASETS = {
     "totals": """
         SELECT count(*) AS articles, count(DISTINCT published_date) AS days,
@@ -13,8 +28,12 @@ DATASETS = {
         FROM silver_articles""",
     "volume": "SELECT day, section, articles FROM gold_daily_volume",
     "briefs": """
-        SELECT week_start, summary, themes FROM weekly_briefs
-        ORDER BY week_start DESC LIMIT 4""",
+        SELECT week_start, split_part(line, ': ', 1) AS theme,
+               substring(line, locate(': ', line) + 2) AS detail
+        FROM (SELECT * FROM weekly_briefs ORDER BY week_start DESC LIMIT 1)
+        LATERAL VIEW posexplode(concat(array(concat('Summary: ', summary)), split(themes, '\\n')))
+          AS position, line
+        ORDER BY position""",
     "topics": "SELECT day, topic, articles FROM gold_daily_topics",
     "sentiment": """
         SELECT day, topic,
@@ -38,7 +57,14 @@ DATASETS = {
                round(macro_f1, 4) AS macro_f1, round(majority_accuracy, 4) AS majority_accuracy,
                holdout_rows
         FROM model_metrics ORDER BY cast(version AS INT) DESC""",
-    "agreement": "SELECT metric, round(value, 4) AS value, n FROM eval_results",
+    "agreement": """
+        SELECT CASE metric
+                 WHEN 'section_proxy_topic_agreement' THEN 'Topic model and Dawn section name'
+                 WHEN 'llm_topic_agreement' THEN 'Topic model and LLM'
+                 WHEN 'llm_sentiment_agreement' THEN 'Word-list tone and LLM'
+                 ELSE metric END AS compared,
+               concat(round(100 * value, 1), '%') AS agree, n AS headlines
+        FROM eval_results""",
 }
 
 
@@ -55,6 +81,10 @@ def _widget(
 
 def _frame(title: str) -> dict[str, Any]:
     return {"title": title, "showTitle": True}
+
+
+def _label(column: str) -> str:
+    return column.replace("_", " ").capitalize().replace("Macro f1", "Macro F1")
 
 
 def _plain(columns: list[str]) -> dict[str, str]:
@@ -75,10 +105,18 @@ def table(name: str, dataset: str, columns: list[str], title: str) -> dict[str, 
     spec = {
         "version": 2,
         "widgetType": "table",
-        "encodings": {"columns": [{"fieldName": c, "displayName": c} for c in columns]},
+        "encodings": {"columns": [{"fieldName": c, "displayName": _label(c)} for c in columns]},
         "frame": _frame(title),
     }
     return _widget(name, dataset, _plain(columns), spec, aggregate=False)
+
+
+def _colors(field: str) -> dict[str, Any]:
+    """Fixed colours where the values have a meaning."""
+    tones = {"positive": "#00A972", "neutral": "#919191", "negative": "#D1495B"}
+    if field != "sentiment":
+        return {}
+    return {"mappings": [{"value": value, "color": color} for value, color in tones.items()]}
 
 
 def chart(
@@ -92,13 +130,13 @@ def chart(
             "x": {
                 "fieldName": x,
                 "scale": {"type": "temporal" if x == "day" else "categorical"},
-                "displayName": x,
+                "displayName": _label(x),
             },
-            "y": {"fieldName": total, "scale": {"type": "quantitative"}, "displayName": y},
+            "y": {"fieldName": total, "scale": {"type": "quantitative"}, "displayName": _label(y)},
             "color": {
                 "fieldName": color,
-                "scale": {"type": "categorical"},
-                "displayName": color,
+                "scale": {"type": "categorical", **_colors(color)},
+                "displayName": _label(color),
             },
         },
         "frame": _frame(title),
@@ -107,8 +145,9 @@ def chart(
     return _widget(name, dataset, fields, spec, aggregate=True)
 
 
-def text(name: str, line: str) -> dict[str, Any]:
-    return {"name": name, "multilineTextboxSpec": {"lines": [line]}}
+def text(name: str, heading: str, body: str) -> dict[str, Any]:
+    lines = [f"## {heading}\n", "\n", body]
+    return {"name": name, "multilineTextboxSpec": {"lines": lines}}
 
 
 def page(name: str, title: str, rows: list[list[tuple[dict[str, Any], int, int]]]) -> dict:
@@ -130,7 +169,7 @@ def build() -> dict[str, Any]:
             "overview",
             "Overview",
             [
-                [(text("overview_title", "## Dawn headlines"), 6, 1)],
+                [(text("overview_title", "What Dawn is reporting", OVERVIEW), 6, 2)],
                 [
                     (counter("total", "totals", "articles", "Articles"), 2, 3),
                     (counter("days", "totals", "days", "Days with data"), 2, 3),
@@ -156,8 +195,8 @@ def build() -> dict[str, Any]:
                         table(
                             "brief",
                             "briefs",
-                            ["week_start", "summary", "themes"],
-                            "Weekly brief (written by an LLM)",
+                            ["week_start", "theme", "detail"],
+                            "Latest weekly brief (written by an LLM from headlines only)",
                         ),
                         6,
                         6,
@@ -169,6 +208,7 @@ def build() -> dict[str, Any]:
             "topics",
             "Topics and spikes",
             [
+                [(text("topics_title", "What the headlines are about", TOPICS), 6, 2)],
                 [
                     (
                         chart(
@@ -232,6 +272,7 @@ def build() -> dict[str, Any]:
             "health",
             "Data health",
             [
+                [(text("health_title", "Can you trust these numbers?", HEALTH), 6, 2)],
                 [
                     (
                         table(
@@ -297,7 +338,7 @@ def build() -> dict[str, Any]:
                         table(
                             "agree",
                             "agreement",
-                            ["metric", "value", "n"],
+                            ["compared", "agree", "headlines"],
                             "Agreement on Dawn headlines (not accuracy)",
                         ),
                         6,
