@@ -13,8 +13,9 @@ OVERVIEW = (
 )
 TOPICS = (
     "A model trained on US headlines guesses each topic, so it puts many Pakistani politics and "
-    "cricket stories under world. Tone comes from a word list. A spike is a day far above the "
-    "previous 14 days of data, so both spike panels stay empty until there are enough days."
+    "cricket stories under world. Tone comes from a word list. A spike is a day far above "
+    "the collected days of the 28 before it. Both spike panels stay empty until 14 such days "
+    "exist."
 )
 HEALTH = (
     "When each source last delivered, which quality checks passed, which rows were rejected and "

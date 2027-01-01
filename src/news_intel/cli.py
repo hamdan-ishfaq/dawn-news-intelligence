@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from pathlib import Path
 
-from news_intel import bronze, gdelt, gold, llm, rss, score, silver, train
+from news_intel import bronze, freshness, gdelt, gold, llm, rss, score, silver, train
 from news_intel.config import Settings, on_databricks
 from news_intel.lake import Lake
 from news_intel.spark import start
@@ -22,6 +22,7 @@ STEPS: dict[str, Callable[[Lake], object]] = {
     "fetch-rss": _fetch_rss,
     "fetch-history": _fetch_history,
     "bronze": lambda lake: print(f"bronze new rows: {bronze.load(lake)}"),
+    "freshness": freshness.check,
     "silver": lambda lake: print(silver.build(lake)),
     "train": lambda lake: print(train.run(lake)),
     "score": lambda lake: print(f"scored: {score.run(lake)}"),

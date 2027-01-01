@@ -1,5 +1,7 @@
 """Gold: the tables the dashboard, Genie and the weekly brief read."""
 
+from datetime import date
+
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
@@ -20,7 +22,13 @@ def daily_volume(articles: DataFrame) -> DataFrame:
     )
 
 
-def spike_rows(volume: DataFrame) -> list[tuple[object, ...]]:
+def collected_days(bronze: DataFrame) -> set[date]:
+    """UTC days on which an RSS read brought at least one new row."""
+    days = bronze.filter("source = 'rss'").select(F.substring("fetched_at", 1, 10).alias("day"))
+    return {date.fromisoformat(r["day"]) for r in days.distinct().collect()}
+
+
+def spike_rows(volume: DataFrame, collected: set[date]) -> list[tuple[object, ...]]:
     rows = volume.collect()
     observed = {r["day"] for r in rows}
     series: dict[str, dict] = {"All sections": {}}
@@ -30,7 +38,7 @@ def spike_rows(volume: DataFrame) -> list[tuple[object, ...]]:
     return [
         (d.day, section, d.articles, d.baseline_mean, d.baseline_std, d.score, d.is_spike)
         for section, counts in sorted(series.items())
-        for d in spikes.detect(counts, observed)
+        for d in spikes.detect(counts, observed, collected)
     ]
 
 
@@ -70,7 +78,10 @@ def build(lake: Lake) -> None:
         "gold_daily_sentiment",
         scored.groupBy(day, "topic").agg(*counts, F.avg("sentiment_score").alias("mean_score")),
     )
-    lake.overwrite("gold_spikes", lake.spark.createDataFrame(spike_rows(volume), SPIKES_SCHEMA))
+    collected = collected_days(lake.read("bronze_articles"))
+    lake.overwrite(
+        "gold_spikes", lake.spark.createDataFrame(spike_rows(volume, collected), SPIKES_SCHEMA)
+    )
     lake.overwrite("gold_weekly_inputs", weekly_inputs(scored))
     # The dashboard reads this table even before the first brief exists.
     if not lake.exists("weekly_briefs"):

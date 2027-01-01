@@ -54,6 +54,25 @@ daily topics 40, spikes 84, weekly inputs 15, evaluation sample 120.
 | Macro F1 | 0.7089 |
 | Always guessing the largest class | 0.2918 |
 
+### By topic
+Measured on 2 January 2027 with the locally trained champion (version 1) on the same holdout.
+Training now logs these to MLflow as `f1_<topic>`.
+
+| Topic | Holdout headlines | F1 |
+|---|---|---|
+| entertainment | 5,294 | 0.825 |
+| politics | 7,051 | 0.821 |
+| health | 4,937 | 0.820 |
+| sport | 1,022 | 0.752 |
+| world | 1,873 | 0.724 |
+| crime | 747 | 0.678 |
+| business | 1,561 | 0.616 |
+| environment | 794 | 0.573 |
+| science_tech | 887 | 0.573 |
+
+The three largest topics score best, so accuracy (0.771) is higher than macro F1 (0.709).
+These are US headlines; they say nothing about each topic on Dawn.
+
 ## On Dawn headlines
 `uv run news-intel score evaluate`.
 
@@ -68,11 +87,17 @@ business. It is still far below the holdout score, which is what a change from U
 headlines would cause.
 
 ## Spikes
-No day has a spike score yet, because 14 earlier days with data are needed and there are 12
-days in total. The detection is covered by tests on made-up series.
+No day has a spike score yet.
+
+The first version counted every day that had an article, including the days before collection
+started, which hold only what was still listed in the feeds (on 1 January, 54 articles that
+day and 66 spread over the 11 days before it). Once 14 days existed, a normal day would have
+been far above that baseline and flagged. The baseline now uses only days collected in full.
+This was found by reading the code and is covered by tests on made-up data; no false spike had
+been raised yet.
 
 ## Checks
-`uv run ruff check . && uv run mypy && uv run pytest`: clean, 37 tests passed.
+`uv run ruff check . && uv run mypy && uv run pytest`: clean, 42 tests passed (2 January 2027).
 
 ## On Databricks
 The `rebuild` job ran on serverless compute on 2 January 2027 (Pakistan time). All nine steps

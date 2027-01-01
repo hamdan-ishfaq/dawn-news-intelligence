@@ -4,6 +4,9 @@ resources:
     ingest:
       name: news-intel ingest (every 6 hours)
       max_concurrent_runs: 1
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
       schedule:
         quartz_cron_expression: "0 0 0/6 * * ?"
         timezone_id: UTC
@@ -74,9 +77,25 @@ resources:
               - --catalog=${var.catalog}
               - --schema=${var.schema}
               - --llm-endpoint=${var.llm_endpoint}
+        # A leaf of its own: a stale source fails the run but does not hold back the tables.
+        - task_key: freshness
+          environment_key: default
+          depends_on:
+            - task_key: bronze
+          python_wheel_task:
+            package_name: dawn_news_intelligence
+            entry_point: news-intel
+            parameters:
+              - freshness
+              - --catalog=${var.catalog}
+              - --schema=${var.schema}
+              - --llm-endpoint=${var.llm_endpoint}
     retrain:
       name: news-intel weekly retrain
       max_concurrent_runs: 1
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
       schedule:
         quartz_cron_expression: "0 0 3 ? * SUN"
         timezone_id: UTC
